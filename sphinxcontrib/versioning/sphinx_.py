@@ -49,17 +49,7 @@ class EventHandlers(object):
 
         :param sphinx.application.Sphinx app: Sphinx application object.
         """
-        # Add this extension's _templates directory to Sphinx.
-        templates_dir = os.path.join(os.path.dirname(__file__), '_templates')
-        app.builder.templates.pathchain.insert(0, templates_dir)
-        app.builder.templates.loaders.insert(0, SphinxFileSystemLoader(templates_dir))
-        app.builder.templates.templatepathlen += 1
-
-        # Add versions.html to sidebar.
-        if '**' not in app.config.html_sidebars:
-            app.config.html_sidebars['**'] = StandaloneHTMLBuilder.default_sidebars + ['versions.html']
-        elif 'versions.html' not in app.config.html_sidebars['**']:
-            app.config.html_sidebars['**'].append('versions.html')
+        pass
 
     @classmethod
     def env_updated(cls, app, env):
@@ -68,12 +58,7 @@ class EventHandlers(object):
         :param sphinx.application.Sphinx app: Sphinx application object.
         :param sphinx.environment.BuildEnvironment env: Sphinx build environment.
         """
-        if cls.ABORT_AFTER_READ:
-            config = {n: getattr(app.config, n) for n in (a for a in dir(app.config) if a.startswith('scv_'))}
-            config['found_docs'] = tuple(str(d) for d in env.found_docs)
-            config['master_doc'] = str(app.config.master_doc)
-            cls.ABORT_AFTER_READ.put(config)
-            sys.exit(0)
+        pass
 
     @classmethod
     def html_page_context(cls, app, pagename, templatename, context, doctree):
@@ -85,53 +70,7 @@ class EventHandlers(object):
         :param dict context: Jinja2 HTML context.
         :param docutils.nodes.document doctree: Tree of docutils nodes.
         """
-        assert templatename or doctree  # Unused, for linting.
-        cls.VERSIONS.context = context
-        versions = cls.VERSIONS
-        this_remote = versions[cls.CURRENT_VERSION]
-        banner_main_remote = versions[cls.BANNER_MAIN_VERSION] if cls.SHOW_BANNER else None
-
-        # Update Jinja2 context.
-        context['bitbucket_version'] = cls.CURRENT_VERSION
-        context['current_version'] = cls.CURRENT_VERSION
-        context['github_version'] = cls.CURRENT_VERSION
-        context['html_theme'] = app.config.html_theme
-        context['scv_banner_greatest_tag'] = cls.BANNER_GREATEST_TAG
-        context['scv_banner_main_ref_is_branch'] = banner_main_remote['kind'] == 'heads' if cls.SHOW_BANNER else None
-        context['scv_banner_main_ref_is_tag'] = banner_main_remote['kind'] == 'tags' if cls.SHOW_BANNER else None
-        context['scv_banner_main_version'] = banner_main_remote['name'] if cls.SHOW_BANNER else None
-        context['scv_banner_recent_tag'] = cls.BANNER_RECENT_TAG
-        context['scv_is_branch'] = this_remote['kind'] == 'heads'
-        context['scv_is_greatest_tag'] = this_remote == versions.greatest_tag_remote
-        context['scv_is_recent_branch'] = this_remote == versions.recent_branch_remote
-        context['scv_is_recent_ref'] = this_remote == versions.recent_remote
-        context['scv_is_recent_tag'] = this_remote == versions.recent_tag_remote
-        context['scv_is_root'] = cls.IS_ROOT
-        context['scv_is_tag'] = this_remote['kind'] == 'tags'
-        context['scv_show_banner'] = cls.SHOW_BANNER
-        context['versions'] = versions
-        context['vhasdoc'] = versions.vhasdoc
-        context['vpathto'] = versions.vpathto
-
-        # Insert banner into body.
-        if cls.SHOW_BANNER and 'body' in context:
-            parsed = app.builder.templates.render('banner.html', context)
-            context['body'] = parsed + context['body']
-            # Handle overridden css_files.
-            css_files = context.setdefault('css_files', list())
-            if '_static/banner.css' not in css_files:
-                css_files.append('_static/banner.css')
-            # Handle overridden html_static_path.
-            if STATIC_DIR not in app.config.html_static_path:
-                app.config.html_static_path.append(STATIC_DIR)
-
-        # Reset last_updated with file's mtime (will be last git commit authored date).
-        if app.config.html_last_updated_fmt is not None:
-            file_path = app.env.doc2path(pagename)
-            if os.path.isfile(file_path):
-                lufmt = app.config.html_last_updated_fmt or getattr(locale, '_')('%b %d, %Y')
-                mtime = datetime.datetime.fromtimestamp(os.path.getmtime(file_path))
-                context['last_updated'] = format_date(lufmt, mtime, language=app.config.language, warn=app.warn)
+        pass
 
 
 def setup(app):
@@ -142,22 +81,7 @@ def setup(app):
     :returns: Extension version.
     :rtype: dict
     """
-    # Used internally. For rebuilding all pages when one or versions fail.
-    app.add_config_value('sphinxcontrib_versioning_versions', SC_VERSIONING_VERSIONS, 'html')
-
-    # Needed for banner.
-    app.config.html_static_path.append(STATIC_DIR)
-    app.add_stylesheet('banner.css')
-
-    # Tell Sphinx which config values can be set by the user.
-    for name, default in Config():
-        app.add_config_value('scv_{}'.format(name), default, 'html')
-
-    # Event handlers.
-    app.connect('builder-inited', EventHandlers.builder_inited)
-    app.connect('env-updated', EventHandlers.env_updated)
-    app.connect('html-page-context', EventHandlers.html_page_context)
-    return dict(version=__version__)
+    pass
 
 
 class ConfigInject(SphinxConfig):
@@ -178,30 +102,7 @@ def _build(argv, config, versions, current_name, is_root):
     :param str current_name: The ref name of the current version being built.
     :param bool is_root: Is this build in the web root?
     """
-    # Patch.
-    application.Config = ConfigInject
-    if config.show_banner:
-        EventHandlers.BANNER_GREATEST_TAG = config.banner_greatest_tag
-        EventHandlers.BANNER_MAIN_VERSION = config.banner_main_ref
-        EventHandlers.BANNER_RECENT_TAG = config.banner_recent_tag
-        EventHandlers.SHOW_BANNER = True
-    EventHandlers.CURRENT_VERSION = current_name
-    EventHandlers.IS_ROOT = is_root
-    EventHandlers.VERSIONS = versions
-    SC_VERSIONING_VERSIONS[:] = [p for r in versions.remotes for p in sorted(r.items()) if p[0] not in ('sha', 'date')]
-
-    # Update argv.
-    if config.verbose > 1:
-        argv += ('-v',) * (config.verbose - 1)
-    if config.no_colors:
-        argv += ('-N',)
-    if config.overflow:
-        argv += config.overflow
-
-    # Build.
-    result = build_main(argv)
-    if result != 0:
-        raise SphinxError
+    pass
 
 
 def _read_config(argv, config, current_name, queue):
@@ -212,11 +113,7 @@ def _read_config(argv, config, current_name, queue):
     :param str current_name: The ref name of the current version being built.
     :param multiprocessing.queues.Queue queue: Communication channel to parent process.
     """
-    # Patch.
-    EventHandlers.ABORT_AFTER_READ = queue
-
-    # Run.
-    _build(argv, config, Versions(list()), current_name, False)
+    pass
 
 
 def build(source, target, versions, current_name, is_root):

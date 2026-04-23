@@ -195,12 +195,12 @@ class Versions(object):
     @property
     def branches(self):
         """Return list of (name and urls) only branches."""
-        return [(r['name'], self.vpathto(r['name'])) for r in self.remotes if r['kind'] == 'heads']
+        pass
 
     @property
     def tags(self):
         """Return list of (name and urls) only tags."""
-        return [(r['name'], self.vpathto(r['name'])) for r in self.remotes if r['kind'] == 'tags']
+        pass
 
     def vhasdoc(self, other_version):
         """Return True if the other version has the current document. Like Sphinx's hasdoc().
@@ -212,9 +212,7 @@ class Versions(object):
         :return: If current document is in the other version.
         :rtype: bool
         """
-        if self.context['current_version'] == other_version:
-            return True
-        return self.context['pagename'] in self[other_version]['found_docs']
+        pass
 
     def vpathto(self, other_version):
         """Return relative path to current document in another version. Like Sphinx's pathto().
@@ -228,14 +226,4 @@ class Versions(object):
         :return: Relative path.
         :rtype: str
         """
-        is_root = self.context['scv_is_root']
-        pagename = self.context['pagename']
-        if self.context['current_version'] == other_version and not is_root:
-            return '{}.html'.format(pagename.split('/')[-1])
-
-        other_remote = self[other_version]
-        other_root_dir = other_remote['root_dir']
-        components = ['..'] * pagename.count('/')
-        components += [other_root_dir] if is_root else ['..', other_root_dir]
-        components += [pagename if self.vhasdoc(other_version) else other_remote['master_doc']]
-        return '{}.html'.format(__import__('posixpath').join(*components))
+        pass

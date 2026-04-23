@@ -46,10 +46,7 @@ class ClickGroup(click.Group):
         :return: Sort weight.
         :rtype: int
         """
-        option = param.opts[0].lstrip('-')
-        if param.param_type_name != 'option':
-            return False,
-        return True, option == 'version', option.lower(), option.swapcase()
+        pass
 
     def get_params(self, ctx):
         """Sort order of options before displaying.
@@ -58,8 +55,7 @@ class ClickGroup(click.Group):
 
         :return: super() return value.
         """
-        self.params.sort(key=self.custom_sort)
-        return super(ClickGroup, self).get_params(ctx)
+        pass
 
     def main(self, *args, **kwargs):
         """Main function called by setuptools.
@@ -69,13 +65,7 @@ class ClickGroup(click.Group):
 
         :return: super() return value.
         """
-        argv = kwargs.pop('args', click.get_os_args())
-        if '--' in argv:
-            pos = argv.index('--')
-            argv, self.overflow = argv[:pos], tuple(argv[pos + 1:])
-        else:
-            argv, self.overflow = argv, tuple()
-        return super(ClickGroup, self).main(args=argv, *args, **kwargs)
+        pass
 
     def invoke(self, ctx):
         """Inject overflow arguments into context state.
@@ -84,9 +74,7 @@ class ClickGroup(click.Group):
 
         :return: super() return value.
         """
-        if self.overflow:
-            ctx.ensure_object(Config).update(dict(overflow=self.overflow))
-        return super(ClickGroup, self).invoke(ctx)
+        pass
 
 
 class ClickCommand(click.Command):
@@ -105,8 +93,7 @@ class ClickCommand(click.Command):
 
         :return: super() return value.
         """
-        self.params.sort(key=ClickGroup.custom_sort)
-        return super(ClickCommand, self).get_params(ctx)
+        pass
 
 
 @click.group(cls=ClickGroup)
@@ -137,38 +124,7 @@ def cli(config, **options):
 
         :param tuple rel_source: Possible relative paths (to git root) of Sphinx directory containing conf.py.
         """
-        # Setup logging.
-        if not NO_EXECUTE:
-            setup_logging(verbose=config.verbose, colors=not config.no_colors)
-        log = logging.getLogger(__name__)
-
-        # Change current working directory.
-        if config.chdir:
-            os.chdir(config.chdir)
-            log.debug('Working directory: %s', os.getcwd())
-        else:
-            config.update(dict(chdir=os.getcwd()), overwrite=True)
-
-        # Get and verify git root.
-        try:
-            config.update(dict(git_root=get_root(config.git_root or os.getcwd())), overwrite=True)
-        except GitError as exc:
-            log.error(exc.message)
-            log.error(exc.output)
-            raise HandledError
-
-        # Look for local config.
-        if config.no_local_conf:
-            config.update(dict(local_conf=None), overwrite=True)
-        elif not config.local_conf:
-            candidates = [p for p in (os.path.join(s, 'conf.py') for s in rel_source) if os.path.isfile(p)]
-            if candidates:
-                config.update(dict(local_conf=candidates[0]), overwrite=True)
-            else:
-                log.debug("Didn't find a conf.py in any REL_SOURCE.")
-        elif os.path.basename(config.local_conf) != 'conf.py':
-            log.error('Path "%s" must end with conf.py.', config.local_conf)
-            raise HandledError
+        pass
     config['pre'] = pre  # To be called by Click sub commands.
     config.update(options)
 
@@ -181,30 +137,7 @@ def build_options(func):
     :return: The wrapped function.
     :rtype: function
     """
-    func = click.option('-a', '--banner-greatest-tag', is_flag=True,
-                        help='Override banner-main-ref to be the tag with the highest version number.')(func)
-    func = click.option('-A', '--banner-recent-tag', is_flag=True,
-                        help='Override banner-main-ref to be the most recent committed tag.')(func)
-    func = click.option('-b', '--show-banner', help='Show a warning banner.', is_flag=True)(func)
-    func = click.option('-B', '--banner-main-ref',
-                        help="Don't show banner on this ref and point banner URLs to this ref. Default master.")(func)
-    func = click.option('-i', '--invert', help='Invert/reverse order of versions.', is_flag=True)(func)
-    func = click.option('-p', '--priority', type=click.Choice(('branches', 'tags')),
-                        help="Group these kinds of versions at the top (for themes that don't separate them).")(func)
-    func = click.option('-r', '--root-ref',
-                        help='The branch/tag at the root of DESTINATION. Will also be in subdir. Default master.')(func)
-    func = click.option('-s', '--sort', multiple=True, type=click.Choice(('semver', 'alpha', 'time')),
-                        help='Sort versions. Specify multiple times to sort equal values of one kind.')(func)
-    func = click.option('-t', '--greatest-tag', is_flag=True,
-                        help='Override root-ref to be the tag with the highest version number.')(func)
-    func = click.option('-T', '--recent-tag', is_flag=True,
-                        help='Override root-ref to be the most recent committed tag.')(func)
-    func = click.option('-w', '--whitelist-branches', multiple=True,
-                        help='Whitelist branches that match the pattern. Can be specified more than once.')(func)
-    func = click.option('-W', '--whitelist-tags', multiple=True,
-                        help='Whitelist tags that match the pattern. Can be specified more than once.')(func)
-
-    return func
+    pass
 
 
 def override_root_main_ref(config, remotes, banner):
@@ -355,41 +288,4 @@ def push(ctx, config, rel_source, dest_branch, rel_dest, **options):
     :param str rel_dest: Relative path (to git root) to write generated docs to.
     :param dict options: Additional Click options.
     """
-    if 'pre' in config:
-        config.pop('pre')(rel_source)
-        config.update({k: v for k, v in options.items() if v})
-        if config.local_conf:
-            config.update(read_local_conf(config.local_conf), ignore_set=True)
-    if NO_EXECUTE:
-        raise RuntimeError(config, rel_source, dest_branch, rel_dest)
-    log = logging.getLogger(__name__)
-
-    # Clone, build, push.
-    for _ in range(PUSH_RETRIES):
-        with TempDir() as temp_dir:
-            log.info('Cloning %s into temporary directory...', dest_branch)
-            try:
-                clone(config.git_root, temp_dir, config.push_remote, dest_branch, rel_dest, config.grm_exclude)
-            except GitError as exc:
-                log.error(exc.message)
-                log.error(exc.output)
-                raise HandledError
-
-            log.info('Building docs...')
-            ctx.invoke(build, rel_source=rel_source, destination=os.path.join(temp_dir, rel_dest))
-            versions = config.pop('versions')
-
-            log.info('Attempting to push to branch %s on remote repository.', dest_branch)
-            try:
-                if commit_and_push(temp_dir, config.push_remote, versions):
-                    return
-            except GitError as exc:
-                log.error(exc.message)
-                log.error(exc.output)
-                raise HandledError
-        log.warning('Failed to push to remote repository. Retrying in %d seconds...', PUSH_SLEEP)
-        time.sleep(PUSH_SLEEP)
-
-    # Failed if this is reached.
-    log.error('Ran out of retries, giving up.')
-    raise HandledError
+    pass

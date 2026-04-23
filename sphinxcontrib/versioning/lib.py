@@ -134,7 +134,7 @@ class HandledError(click.ClickException):
 
     def show(self, **_):
         """Error messages should be logged before raising this exception."""
-        logging.critical('Failure.')
+        pass
 
 
 class TempDir(object):
@@ -164,6 +164,4 @@ class TempDir(object):
 
     def cleanup(self):
         """Recursively delete directory."""
-        shutil.rmtree(self.name, onerror=lambda *a: os.chmod(a[1], __import__('stat').S_IWRITE) or os.unlink(a[1]))
-        if os.path.exists(self.name):
-            raise IOError(17, "File exists: '{}'".format(self.name))
+        pass
